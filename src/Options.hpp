@@ -13,11 +13,17 @@ public:
     using std::runtime_error::runtime_error;
 };
 
+// Максимальный размер памяти (--mem-size): 256 МБ. Память выделяется целиком при запуске,
+// поэтому большие значения только вызвали бы std::bad_alloc или задушили систему.
+constexpr uint32_t kMaxMemSize = 256u << 20;
+
 struct Options {
     std::string program_path;
-    uint32_t mem_size = 1u << 20;  // 1 МБ
-    uint32_t mem_base = 0;         // адрес, с которого начинается память
-    uint32_t load_addr = 0;        // куда загрузить программу
+    uint32_t mem_size = 1u << 20;   // 1 МБ
+    uint32_t mem_base = 0;          // адрес, с которого начинается память
+    uint32_t load_addr = 0;         // куда загрузить программу
+    uint64_t max_instructions = 0;  // 0 = без ограничения
+    bool dump_regs = false;         // напечатать регистры в конце работы
     bool help = false;
 };
 

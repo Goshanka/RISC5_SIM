@@ -26,9 +26,11 @@ const char* usageText() {
     return "Usage: rv32sim [options] <program.bin>\n"
            "\n"
            "Options:\n"
-           "  --mem-size <bytes>   memory size (default 1048576)\n"
+           "  --mem-size <bytes>   memory size (default 1048576, max 268435456)\n"
            "  --mem-base <addr>    first memory address (default 0)\n"
            "  --load-addr <addr>   where to load the program (default: --mem-base)\n"
+           "  --max-instr <n>      stop after n instructions (default: no limit)\n"
+           "  --dump-regs          print registers when the program stops\n"
            "  -h, --help           show this help\n";
 }
 
@@ -52,8 +54,16 @@ Options parseOptions(const std::vector<std::string>& args) {
             if (opt.mem_size == 0) {
                 throw UsageError("--mem-size must be greater than 0");
             }
+            if (opt.mem_size > kMaxMemSize) {
+                throw UsageError("--mem-size must be at most " + std::to_string(kMaxMemSize) +
+                                 " bytes (256 MiB)");
+            }
         } else if (a == "--mem-base") {
             opt.mem_base = parseNumber(a, value());
+        } else if (a == "--max-instr") {
+            opt.max_instructions = parseNumber(a, value());
+        } else if (a == "--dump-regs") {
+            opt.dump_regs = true;
         } else if (a == "--load-addr") {
             opt.load_addr = parseNumber(a, value());
             load_addr_set = true;
@@ -71,6 +81,10 @@ Options parseOptions(const std::vector<std::string>& args) {
     }
     if (!opt.help && opt.program_path.empty()) {
         throw UsageError("no program file given");
+    }
+    // Память не должна выходить за 32-битное адресное пространство.
+    if (static_cast<uint64_t>(opt.mem_base) + opt.mem_size > (uint64_t{1} << 32)) {
+        throw UsageError("memory range (--mem-base + --mem-size) exceeds the 32-bit address space");
     }
     return opt;
 }

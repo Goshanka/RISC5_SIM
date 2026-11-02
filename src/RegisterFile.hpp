@@ -23,4 +23,8 @@ private:
     std::array<uint32_t, kCount> regs_{};
 };
 
+// ABI-имя регистра: 0 -> "zero", 1 -> "ra", 10 -> "a0" и т. д. Для index >= 32 бросает
+// std::out_of_range.
+const char* abiName(unsigned index);
+
 }  // namespace rv32

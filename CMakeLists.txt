@@ -16,6 +16,9 @@ add_compile_options(-Wall -Wextra)
 add_library(rv32core
   src/Memory.cpp
   src/RegisterFile.cpp
+  src/Alu.cpp
+  src/Cpu.cpp
+  src/Dump.cpp
   src/Decoder.cpp
   src/Loader.cpp
   src/Options.cpp
@@ -39,6 +42,10 @@ if(BUILD_TESTING)
   add_executable(rv32tests
     tests/test_memory.cpp
     tests/test_register_file.cpp
+    tests/test_alu.cpp
+    tests/test_cpu.cpp
+    tests/test_dump.cpp
+    tests/test_encode.cpp
     tests/test_decoder.cpp
     tests/test_loader.cpp
     tests/test_options.cpp

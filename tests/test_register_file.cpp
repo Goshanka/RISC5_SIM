@@ -39,3 +39,18 @@ TEST(RegisterFile, InvalidIndexThrows) {
     EXPECT_THROW(rf.read(32), std::out_of_range);
     EXPECT_THROW(rf.write(32, 1), std::out_of_range);
 }
+
+TEST(RegisterFile, AbiNames) {
+    EXPECT_STREQ(rv32::abiName(0), "zero");
+    EXPECT_STREQ(rv32::abiName(1), "ra");
+    EXPECT_STREQ(rv32::abiName(2), "sp");
+    EXPECT_STREQ(rv32::abiName(5), "t0");
+    EXPECT_STREQ(rv32::abiName(8), "s0");
+    EXPECT_STREQ(rv32::abiName(10), "a0");
+    EXPECT_STREQ(rv32::abiName(17), "a7");
+    EXPECT_STREQ(rv32::abiName(18), "s2");
+    EXPECT_STREQ(rv32::abiName(27), "s11");
+    EXPECT_STREQ(rv32::abiName(28), "t3");
+    EXPECT_STREQ(rv32::abiName(31), "t6");
+    EXPECT_THROW(rv32::abiName(32), std::out_of_range);
+}
