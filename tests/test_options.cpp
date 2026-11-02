@@ -46,3 +46,25 @@ TEST(Options, Errors) {
     EXPECT_THROW(parseOptions({"--mem-size", "0", "a.bin"}), UsageError);
     EXPECT_THROW(parseOptions({"--mem-base", "0x100000000", "a.bin"}), UsageError);
 }
+
+TEST(Options, DumpRegsAndMaxInstr) {
+    auto o = parseOptions({"--dump-regs", "--max-instr", "1000", "p.bin"});
+    EXPECT_TRUE(o.dump_regs);
+    EXPECT_EQ(o.max_instructions, 1000u);
+    auto d = parseOptions({"p.bin"});
+    EXPECT_FALSE(d.dump_regs);
+    EXPECT_EQ(d.max_instructions, 0u);
+}
+
+TEST(Options, MemSizeLimit) {
+    EXPECT_NO_THROW(parseOptions({"--mem-size", "268435456", "a.bin"}));
+    EXPECT_THROW(parseOptions({"--mem-size", "268435457", "a.bin"}), UsageError);
+    EXPECT_THROW(parseOptions({"--mem-size", "0xFFFFFFFF", "a.bin"}), UsageError);
+    EXPECT_EQ(rv32::kMaxMemSize, 268435456u);
+}
+
+TEST(Options, MemoryMustFitIn32BitAddressSpace) {
+    EXPECT_NO_THROW(parseOptions({"--mem-base", "0xFFF00000", "--mem-size", "1048576", "a.bin"}));
+    EXPECT_THROW(parseOptions({"--mem-base", "0xFFF00001", "--mem-size", "1048576", "a.bin"}),
+                 UsageError);
+}
