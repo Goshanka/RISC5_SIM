@@ -31,6 +31,7 @@ const char* usageText() {
            "  --load-addr <addr>   where to load the program (default: --mem-base)\n"
            "  --max-instr <n>      stop after n instructions (default: no limit)\n"
            "  --dump-regs          print registers when the program stops\n"
+           "  --disasm             print the program listing and exit (objdump -d layout)\n"
            "  -h, --help           show this help\n";
 }
 
@@ -64,6 +65,8 @@ Options parseOptions(const std::vector<std::string>& args) {
             opt.max_instructions = parseNumber(a, value());
         } else if (a == "--dump-regs") {
             opt.dump_regs = true;
+        } else if (a == "--disasm") {
+            opt.disasm = true;
         } else if (a == "--load-addr") {
             opt.load_addr = parseNumber(a, value());
             load_addr_set = true;

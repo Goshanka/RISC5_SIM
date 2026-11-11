@@ -24,6 +24,7 @@ struct Options {
     uint32_t load_addr = 0;         // куда загрузить программу
     uint64_t max_instructions = 0;  // 0 = без ограничения
     bool dump_regs = false;         // напечатать регистры в конце работы
+    bool disasm = false;            // только напечатать листинг программы, не выполнять
     bool help = false;
 };
 

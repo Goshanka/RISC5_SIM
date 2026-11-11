@@ -3,6 +3,7 @@
 #include <vector>
 
 #include "Cpu.hpp"
+#include "Disasm.hpp"
 #include "Dump.hpp"
 #include "Loader.hpp"
 #include "Memory.hpp"
@@ -20,7 +21,11 @@ int main(int argc, char** argv) {
         }
 
         rv32::Memory memory(opt.mem_size, opt.mem_base);
-        rv32::loadBinaryFile(memory, opt.program_path, opt.load_addr);
+        const size_t size = rv32::loadBinaryFile(memory, opt.program_path, opt.load_addr);
+        if (opt.disasm) {
+            rv32::disassembleRange(std::cout, memory, opt.load_addr, size);
+            return 0;
+        }
 
         rv32::Cpu cpu(memory, opt.load_addr);
         try {

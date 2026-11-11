@@ -56,6 +56,11 @@ TEST(Options, DumpRegsAndMaxInstr) {
     EXPECT_EQ(d.max_instructions, 0u);
 }
 
+TEST(Options, Disasm) {
+    EXPECT_TRUE(parseOptions({"--disasm", "p.bin"}).disasm);
+    EXPECT_FALSE(parseOptions({"p.bin"}).disasm);
+}
+
 TEST(Options, MemSizeLimit) {
     EXPECT_NO_THROW(parseOptions({"--mem-size", "268435456", "a.bin"}));
     EXPECT_THROW(parseOptions({"--mem-size", "268435457", "a.bin"}), UsageError);
