@@ -23,15 +23,16 @@ uint32_t parseNumber(const std::string& option, const std::string& text) {
 }  // namespace
 
 const char* usageText() {
-    return "Usage: rv32sim [options] <program.bin>\n"
+    return "Usage: rv32sim [options] <program.bin|program.elf>\n"
            "\n"
            "Options:\n"
            "  --mem-size <bytes>   memory size (default 1048576, max 268435456)\n"
            "  --mem-base <addr>    first memory address (default 0)\n"
-           "  --load-addr <addr>   where to load the program (default: --mem-base)\n"
+           "  --load-addr <addr>   where to load a flat binary (default: --mem-base)\n"
            "  --max-instr <n>      stop after n instructions (default: no limit)\n"
            "  --dump-regs          print registers when the program stops\n"
            "  --disasm             print the program listing and exit (objdump -d layout)\n"
+           "  --trace              print retired instructions and register changes to stderr\n"
            "  -h, --help           show this help\n";
 }
 
@@ -67,6 +68,8 @@ Options parseOptions(const std::vector<std::string>& args) {
             opt.dump_regs = true;
         } else if (a == "--disasm") {
             opt.disasm = true;
+        } else if (a == "--trace") {
+            opt.trace = true;
         } else if (a == "--load-addr") {
             opt.load_addr = parseNumber(a, value());
             load_addr_set = true;

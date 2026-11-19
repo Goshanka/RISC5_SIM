@@ -25,6 +25,7 @@ struct Options {
     uint64_t max_instructions = 0;  // 0 = без ограничения
     bool dump_regs = false;         // напечатать регистры в конце работы
     bool disasm = false;            // только напечатать листинг программы, не выполнять
+    bool trace = false;             // трасса выполненных команд
     bool help = false;
 };
 

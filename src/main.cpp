@@ -21,13 +21,16 @@ int main(int argc, char** argv) {
         }
 
         rv32::Memory memory(opt.mem_size, opt.mem_base);
-        const size_t size = rv32::loadBinaryFile(memory, opt.program_path, opt.load_addr);
+        const auto program = rv32::loadProgramFile(memory, opt.program_path, opt.load_addr);
         if (opt.disasm) {
-            rv32::disassembleRange(std::cout, memory, opt.load_addr, size);
+            for (const auto& range : program.code) {
+                rv32::disassembleRange(std::cout, memory, range.address, range.size);
+            }
             return 0;
         }
 
-        rv32::Cpu cpu(memory, opt.load_addr);
+        rv32::Cpu cpu(memory, program.entry, std::cout, std::cerr,
+                      opt.trace ? &std::cerr : nullptr);
         try {
             cpu.run(opt.max_instructions);
         } catch (const rv32::CpuError& e) {

@@ -61,6 +61,11 @@ TEST(Options, Disasm) {
     EXPECT_FALSE(parseOptions({"p.bin"}).disasm);
 }
 
+TEST(Options, Trace) {
+    EXPECT_TRUE(parseOptions({"--trace", "p.elf"}).trace);
+    EXPECT_FALSE(parseOptions({"p.elf"}).trace);
+}
+
 TEST(Options, MemSizeLimit) {
     EXPECT_NO_THROW(parseOptions({"--mem-size", "268435456", "a.bin"}));
     EXPECT_THROW(parseOptions({"--mem-size", "268435457", "a.bin"}), UsageError);

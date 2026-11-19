@@ -1,6 +1,8 @@
 #include <gtest/gtest.h>
+#include <unistd.h>
 
 #include <array>
+#include <cstdlib>
 #include <filesystem>
 #include <fstream>
 
@@ -15,10 +17,12 @@ namespace {
 class TempFile {
 public:
     explicit TempFile(const std::vector<uint8_t>& bytes) {
-        static int counter = 0;
-        path_ = (std::filesystem::temp_directory_path() /
-                 ("rv32_loader_test_" + std::to_string(counter++) + ".bin"))
-                    .string();
+        path_ = (std::filesystem::temp_directory_path() / "rv32_loader_test_XXXXXX").string();
+        const int fd = mkstemp(path_.data());
+        if (fd < 0) {
+            throw std::runtime_error("could not create temporary test file");
+        }
+        close(fd);
         std::ofstream out(path_, std::ios::binary);
         out.write(reinterpret_cast<const char*>(bytes.data()),
                   static_cast<std::streamsize>(bytes.size()));
@@ -29,6 +33,43 @@ public:
 private:
     std::string path_;
 };
+
+std::vector<uint8_t> elfImage() {
+    std::vector<uint8_t> bytes(132);
+    const auto word = [&](size_t offset, uint32_t value) {
+        for (unsigned i = 0; i < 4; ++i) {
+            bytes[offset + i] = static_cast<uint8_t>(value >> (8 * i));
+        }
+    };
+    word(0, 0x464C457F);   // ELF magic
+    word(4, 0x00010101);   // ELF32, little-endian, version 1
+    word(16, 0x00F30002);  // ET_EXEC, EM_RISCV
+    word(20, 1);           // e_version
+    word(24, 0x1014);      // e_entry
+    word(28, 52);          // e_phoff
+    word(40, 0x00200034);  // e_ehsize = 52, e_phentsize = 32
+    word(44, 2);           // e_phnum
+
+    word(52, 1);       // PT_LOAD
+    word(56, 120);     // p_offset
+    word(60, 0x1010);  // p_vaddr
+    word(64, 0x2010);  // p_paddr отличается от виртуального адреса
+    word(68, 8);       // p_filesz
+    word(72, 8);       // p_memsz
+    word(76, 5);       // PF_R | PF_X
+
+    word(84, 1);  // PT_LOAD (данные)
+    word(88, 128);
+    word(92, 0x1020);
+    word(100, 4);
+    word(104, 8);
+    word(108, 6);  // PF_R | PF_W
+
+    word(120, 0x00000013);
+    word(124, 0x00100073);  // ebreak
+    word(128, 0x89ABCDEF);
+    return bytes;
+}
 
 }  // namespace
 
@@ -91,4 +132,28 @@ TEST(Loader, AddressBelowBaseThrows) {
     TempFile f({1, 2, 3, 4});
     Memory m(16, 0x1000);
     EXPECT_THROW(rv32::loadBinaryFile(m, f.path(), 0), LoadError);
+}
+
+TEST(Loader, ElfUsesVirtualAddressesAndEntryAndClearsBss) {
+    TempFile f(elfImage());
+    Memory m(64, 0x1000);
+    m.write32(0x1024, 0xFFFFFFFF);
+    const auto image = rv32::loadProgramFile(m, f.path(), 0);
+    EXPECT_EQ(image.entry, 0x1014u);
+    ASSERT_EQ(image.code.size(), 1u);
+    EXPECT_EQ(image.code[0].address, 0x1010u);
+    EXPECT_EQ(image.code[0].size, 8u);
+    EXPECT_EQ(m.read32(0x1014), 0x00100073u);
+    EXPECT_EQ(m.read32(0x1020), 0x89ABCDEFu);
+    EXPECT_EQ(m.read32(0x1024), 0u);
+}
+
+TEST(Loader, TruncatedElfDoesNotLoadEarlierSegments) {
+    auto bytes = elfImage();
+    bytes.pop_back();
+    TempFile f(bytes);
+    Memory m(64, 0x1000);
+    m.write32(0x1010, 0xFFFFFFFF);
+    EXPECT_THROW(rv32::loadProgramFile(m, f.path(), 0), LoadError);
+    EXPECT_EQ(m.read32(0x1010), 0xFFFFFFFFu);
 }

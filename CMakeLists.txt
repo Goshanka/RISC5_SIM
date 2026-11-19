@@ -20,6 +20,7 @@ add_library(rv32core
   src/Cpu.cpp
   src/Dump.cpp
   src/Decoder.cpp
+  src/Disasm.cpp
   src/Loader.cpp
   src/Options.cpp
 )
@@ -47,6 +48,7 @@ if(BUILD_TESTING)
     tests/test_dump.cpp
     tests/test_encode.cpp
     tests/test_decoder.cpp
+    tests/test_disasm.cpp
     tests/test_loader.cpp
     tests/test_options.cpp
   )

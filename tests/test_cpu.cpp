@@ -1,6 +1,8 @@
 #include <gtest/gtest.h>
 
+#include <array>
 #include <initializer_list>
+#include <sstream>
 #include <string>
 #include <vector>
 
@@ -205,6 +207,74 @@ TEST(Cpu, EcallExitNegativeCode) {
     EXPECT_EQ(m.cpu.exitCode(), -1);
 }
 
+TEST(Cpu, EcallPrintsAndWritesToGuestStreams) {
+    Memory memory(128);
+    memory.write32(0, ecall());
+    memory.write32(4, ecall());
+    memory.write32(8, ecall());
+    memory.write32(12, ecall());
+    const std::array<uint8_t, 4> message{'H', 'i', 0, '!'};
+    memory.load(64, message);
+    std::ostringstream out, err;
+    Cpu cpu(memory, 0, out, err);
+
+    cpu.regs().write(a7, 4);
+    cpu.regs().write(a0, 64);
+    cpu.step();
+    cpu.regs().write(a7, 11);
+    cpu.regs().write(a0, ' ');
+    cpu.step();
+    cpu.regs().write(a7, 1);
+    cpu.regs().write(a0, static_cast<uint32_t>(-42));
+    cpu.step();
+    cpu.regs().write(a7, 64);
+    cpu.regs().write(a0, 2);
+    cpu.regs().write(11, 64);
+    cpu.regs().write(12, message.size());
+    cpu.step();
+
+    EXPECT_EQ(out.str(), "Hi -42");
+    EXPECT_EQ(err.str(), std::string("Hi\0!", 4));
+    EXPECT_EQ(cpu.regs().read(a0), 4u);
+}
+
+TEST(CpuErrors, EcallInvalidOutputRangeHasNoSideEffects) {
+    Memory memory(16, 0xFFFFFFF0);
+    memory.write32(0xFFFFFFF0, ecall());
+    memory.write8(0xFFFFFFFF, 'Z');
+    std::ostringstream out, err;
+    Cpu cpu(memory, 0xFFFFFFF0, out, err);
+    cpu.regs().write(a7, 4);
+    cpu.regs().write(a0, 0xFFFFFFFF);
+    EXPECT_THROW(cpu.step(), CpuError);
+
+    cpu.regs().write(a7, 64);
+    cpu.regs().write(a0, 1);
+    cpu.regs().write(11, 0xFFFFFFFF);
+    cpu.regs().write(12, 2);
+    EXPECT_THROW(cpu.step(), CpuError);
+    EXPECT_TRUE(out.str().empty());
+    EXPECT_EQ(cpu.regs().read(a0), 1u);
+    EXPECT_EQ(cpu.pc(), 0xFFFFFFF0u);
+    EXPECT_EQ(cpu.instructionsRetired(), 0u);
+}
+
+TEST(Cpu, TraceUsesInstructionPcAndOnlyChangedRegisters) {
+    Memory memory(32);
+    memory.write32(0, addi(5, 0, 3));
+    memory.write32(4, addi(5, 5, 0));
+    memory.write32(8, jal(1, 8));
+    memory.write32(16, ebreak());
+    std::ostringstream out, err, trace;
+    Cpu cpu(memory, 0, out, err, &trace);
+    EXPECT_EQ(cpu.run(), Cpu::Status::Halted);
+    EXPECT_EQ(trace.str(),
+              "pc=0x00000000 instr=0x00300293 li\tt0,3 x5=0x00000003\n"
+              "pc=0x00000004 instr=0x00028293 mv\tt0,t0\n"
+              "pc=0x00000008 instr=0x008000ef jal\t10 x1=0x0000000c\n"
+              "pc=0x00000010 instr=0x00100073 ebreak\n");
+}
+
 TEST(Cpu, StepAfterHaltDoesNothing) {
     Machine m{ebreak(), addi(1, 0, 1)};
     m.cpu.run();
@@ -281,7 +351,7 @@ TEST(CpuErrors, MisalignedBranchOnlyFailsWhenTaken) {
 }
 
 TEST(CpuErrors, UnsupportedEcall) {
-    Machine m{addi(a7, 0, 1), ecall()};
+    Machine m{addi(a7, 0, 2), ecall()};
     try {
         m.cpu.run();
         FAIL() << "expected CpuError";

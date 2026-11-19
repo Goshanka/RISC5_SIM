@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstdint>
+#include <iosfwd>
 #include <stdexcept>
 #include <string>
 
@@ -31,6 +32,8 @@ public:
     enum class Status { Running, Halted };
 
     Cpu(Memory& memory, uint32_t entry_pc);
+    Cpu(Memory& memory, uint32_t entry_pc, std::ostream& out, std::ostream& err,
+        std::ostream* trace = nullptr);
 
     // Выполняет одну команду. После останова ничего не делает.
     // При ошибке бросает CpuError; pc и регистры остаются такими, какими были до команды.
@@ -49,8 +52,12 @@ public:
 
 private:
     void execute(const Instruction& in);
+    void syscall(const Instruction& in);
 
     Memory& memory_;
+    std::ostream& out_;
+    std::ostream& err_;
+    std::ostream* trace_;
     RegisterFile regs_;
     uint32_t pc_;
     uint64_t retired_ = 0;

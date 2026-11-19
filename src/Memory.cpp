@@ -8,14 +8,25 @@ size_t Memory::index(uint32_t addr, uint32_t width) const {
     if (addr % width != 0) {
         throw MemoryError("misaligned memory access", addr, width);
     }
-    uint32_t offset = addr - base_;
-    if (addr < base_ || width > size() || offset > size() - width) {
-        throw MemoryError("memory access out of bounds", addr, width);
+    return rangeIndex(addr, width);
+}
+
+size_t Memory::rangeIndex(uint32_t addr, uint32_t count) const {
+    const uint32_t offset = addr - base_;
+    if (addr < base_ || count > size() || offset > size() - count) {
+        throw MemoryError("memory access out of bounds", addr, count);
     }
     return offset;
 }
 
 uint8_t Memory::read8(uint32_t addr) const { return data_[index(addr, 1)]; }
+
+std::span<const uint8_t> Memory::readBytes(uint32_t addr, uint32_t count) const {
+    if (count == 0) {
+        return {};
+    }
+    return std::span<const uint8_t>(data_).subspan(rangeIndex(addr, count), count);
+}
 
 uint16_t Memory::read16(uint32_t addr) const {
     size_t i = index(addr, 2);

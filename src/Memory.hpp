@@ -29,6 +29,8 @@ public:
     uint8_t read8(uint32_t addr) const;
     uint16_t read16(uint32_t addr) const;
     uint32_t read32(uint32_t addr) const;
+    // Читает диапазон байтов без требований к выравниванию.
+    std::span<const uint8_t> readBytes(uint32_t addr, uint32_t count) const;
 
     void write8(uint32_t addr, uint8_t value);
     void write16(uint32_t addr, uint16_t value);
@@ -43,6 +45,7 @@ public:
 private:
     // Проверяет диапазон и выравнивание, возвращает индекс в data_.
     size_t index(uint32_t addr, uint32_t width) const;
+    size_t rangeIndex(uint32_t addr, uint32_t count) const;
 
     std::vector<uint8_t> data_;
     uint32_t base_;

@@ -1,17 +1,22 @@
 #include "Cpu.hpp"
 
+#include <algorithm>
 #include <iomanip>
+#include <iostream>
+#include <optional>
 #include <sstream>
 
 #include "Alu.hpp"
+#include "Disasm.hpp"
 
 namespace rv32 {
 
 namespace {
 
 constexpr unsigned kRegA0 = 10;
+constexpr unsigned kRegA1 = 11;
+constexpr unsigned kRegA2 = 12;
 constexpr unsigned kRegA7 = 17;
-constexpr uint32_t kSyscallExit = 93;
 
 std::string hex32(uint32_t v) {
     std::ostringstream os;
@@ -52,7 +57,11 @@ bool usesImmediate(Op op) {
 
 }  // namespace
 
-Cpu::Cpu(Memory& memory, uint32_t entry_pc) : memory_(memory), pc_(entry_pc) {}
+Cpu::Cpu(Memory& memory, uint32_t entry_pc) : Cpu(memory, entry_pc, std::cout, std::cerr) {}
+
+Cpu::Cpu(Memory& memory, uint32_t entry_pc, std::ostream& out, std::ostream& err,
+         std::ostream* trace)
+    : memory_(memory), out_(out), err_(err), trace_(trace), pc_(entry_pc) {}
 
 Cpu::Status Cpu::step() {
     if (halted_) {
@@ -69,6 +78,11 @@ Cpu::Status Cpu::step() {
 
     // decode + execute
     const Instruction in = decode(raw);
+    const uint32_t instruction_pc = pc_;
+    std::optional<RegisterFile> before;
+    if (trace_) {
+        before.emplace(regs_);
+    }
     try {
         execute(in);
     } catch (const MemoryError& e) {
@@ -76,6 +90,16 @@ Cpu::Status Cpu::step() {
     }
 
     ++retired_;
+    if (trace_) {
+        std::string line = "pc=" + hex32(instruction_pc) + " instr=" + hex32(raw) + " " +
+                           disassemble(in, instruction_pc);
+        for (unsigned i = 1; i < RegisterFile::kCount; ++i) {
+            if (before->read(i) != regs_.read(i)) {
+                line += " x" + std::to_string(i) + "=" + hex32(regs_.read(i));
+            }
+        }
+        *trace_ << line << '\n';
+    }
     return halted_ ? Status::Halted : Status::Running;
 }
 
@@ -204,21 +228,63 @@ void Cpu::execute(const Instruction& in) {
             exit_code_ = 0;
             return;
 
-        case Op::ECALL: {
-            const uint32_t number = regs_.read(kRegA7);
-            if (number == kSyscallExit) {  // exit(a0)
-                halted_ = true;
-                exit_code_ = static_cast<int32_t>(regs_.read(kRegA0));
+        case Op::ECALL:
+            syscall(in);
+            if (halted_) {
                 return;
             }
-            throw makeError("unsupported ecall " + std::to_string(number), pc_, in.raw);
-        }
+            break;
 
         case Op::ILLEGAL:
             throw makeError("illegal instruction", pc_, in.raw);
     }
 
     pc_ = next_pc;
+}
+
+void Cpu::syscall(const Instruction& in) {
+    const uint32_t number = regs_.read(kRegA7);
+    const uint32_t arg = regs_.read(kRegA0);
+    switch (number) {
+        case 1:  // print_int
+            out_ << std::to_string(static_cast<int32_t>(arg));
+            break;
+        case 4: {                // print_string
+            memory_.read8(arg);  // Диагностика адреса, если первый байт вне памяти.
+            const auto bytes = memory_.readBytes(arg, memory_.size() - (arg - memory_.base()));
+            const auto end = std::find(bytes.begin(), bytes.end(), uint8_t{0});
+            if (end == bytes.end()) {
+                throw makeError("unterminated string at address " + hex32(arg), pc_, in.raw);
+            }
+            out_.write(reinterpret_cast<const char*>(bytes.data()), end - bytes.begin());
+            break;
+        }
+        case 11:  // print_char
+            out_.put(static_cast<char>(arg & 0xFFu));
+            break;
+        case 64: {  // write
+            if (arg != 1 && arg != 2) {
+                regs_.write(kRegA0, static_cast<uint32_t>(-9));  // -EBADF
+                break;
+            }
+            std::ostream& stream = arg == 1 ? out_ : err_;
+            const auto bytes = memory_.readBytes(regs_.read(kRegA1), regs_.read(kRegA2));
+            if (!bytes.empty()) {
+                stream.write(reinterpret_cast<const char*>(bytes.data()), bytes.size());
+            }
+            if (!stream) {
+                throw makeError("write failed", pc_, in.raw);
+            }
+            regs_.write(kRegA0, static_cast<uint32_t>(bytes.size()));
+            break;
+        }
+        case 93:  // exit
+            halted_ = true;
+            exit_code_ = static_cast<int32_t>(arg);
+            break;
+        default:
+            throw makeError("unsupported ecall " + std::to_string(number), pc_, in.raw);
+    }
 }
 
 }  // namespace rv32
