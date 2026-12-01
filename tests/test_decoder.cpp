@@ -74,9 +74,9 @@ TEST(Decoder, EveryOperation) {
 TEST(Decoder, SubDiffersFromAddOnlyByFunct7) { expectInstr(0x406283B3, Op::SUB, 7, 5, 6, 0); }
 
 TEST(Decoder, ITypeImmediateIsSignExtended) {
-    expectInstr(0xFFF00093, Op::ADDI, 1, 0, 0, -1);     // addi x1, x0, -1
-    expectInstr(0xFFF13093, Op::SLTIU, 1, 2, 0, -1);    // imm не обнуляется для sltiu
-    expectInstr(0x7FF00093, Op::ADDI, 1, 0, 0, 2047);   // максимум
+    expectInstr(0xFFF00093, Op::ADDI, 1, 0, 0, -1);    // addi x1, x0, -1
+    expectInstr(0xFFF13093, Op::SLTIU, 1, 2, 0, -1);   // imm не обнуляется для sltiu
+    expectInstr(0x7FF00093, Op::ADDI, 1, 0, 0, 2047);  // максимум
     expectInstr(0x80000093, Op::ADDI, 1, 0, 0, -2048);  // минимум
 }
 

@@ -191,7 +191,7 @@ Instruction decode(uint32_t raw) {
             in.rd = rd;
             in.imm = immJ(raw);
             break;
-        case kJalr:             // jalr rd, imm(rs1): переход по регистру (формат I)
+        case kJalr:  // jalr rd, imm(rs1): переход по регистру (формат I)
             if (funct3 == 0) {  // для jalr funct3 всегда 0; иначе команда нелегальна
                 in.op = Op::JALR;
                 in.rd = rd;

@@ -23,9 +23,9 @@ enum class Mode { Functional, Pipeline };
 
 struct Options {
     std::string program_path;
-    uint32_t mem_size = 1u << 20;   // 1 МБ
-    uint32_t mem_base = 0;          // адрес, с которого начинается память
-    uint32_t load_addr = 0;         // куда загрузить программу
+    uint32_t mem_size = 1u << 20;  // 1 МБ
+    uint32_t mem_base = 0;   // адрес, с которого начинается память
+    uint32_t load_addr = 0;  // куда загрузить программу
     uint64_t max_instructions = 0;  // 0 = без ограничения
     uint64_t max_cycles = 0;        // 0 = без ограничения
     Mode mode = Mode::Functional;
@@ -34,8 +34,8 @@ struct Options {
     bool step = false;
     bool stats = false;
     bool dump_regs = false;  // напечатать регистры в конце работы
-    bool disasm = false;     // только напечатать листинг программы, не выполнять
-    bool trace = false;      // трасса выполненных команд
+    bool disasm = false;  // только напечатать листинг программы, не выполнять
+    bool trace = false;  // трасса выполненных команд
     bool help = false;
 };
 

@@ -61,7 +61,7 @@ TEST(Alu, ShiftRightArithmeticKeepsSign) {
     EXPECT_EQ(alu(AluOp::SRA, kIntMin, 31), kMinusOne);
     EXPECT_EQ(alu(AluOp::SRA, kMinusOne, 4), kMinusOne);
     EXPECT_EQ(alu(AluOp::SRA, 0xFFFFFFF0u, 4), kMinusOne);  // -16 >> 4 = -1
-    EXPECT_EQ(alu(AluOp::SRA, 0x7FFFFFFFu, 31), 0u);        // положительное: как логический
+    EXPECT_EQ(alu(AluOp::SRA, 0x7FFFFFFFu, 31), 0u);  // положительное: как логический
     EXPECT_EQ(alu(AluOp::SRA, 0x1234, 0), 0x1234u);
 }
 

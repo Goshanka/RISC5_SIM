@@ -63,7 +63,7 @@ std::optional<int> systemCall(const Instruction& in, uint32_t pc, RegisterFile& 
         case 1:  // print_int
             out << std::to_string(static_cast<int32_t>(arg));
             break;
-        case 4: {               // print_string
+        case 4: {  // print_string
             memory.read8(arg);  // Диагностика адреса, если первый байт вне памяти.
             const auto bytes = memory.readBytes(arg, memory.size() - (arg - memory.base()));
             const auto end = std::find(bytes.begin(), bytes.end(), uint8_t{0});

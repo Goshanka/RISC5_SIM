@@ -18,6 +18,12 @@ cmake -B build && cmake --build build
 ctest --test-dir build --output-on-failure
 ```
 
+Проверка форматирования тем же `clang-format-18`, что и в CI:
+
+```bash
+clang-format-18 --dry-run --Werror src/*.cpp src/*.hpp tests/*.cpp tests/*.hpp
+```
+
 ## Эталонные тесты RV32I
 
 Нужны Python 3.9+ и `riscv64-unknown-elf-gcc`. Скрипт собирает ELF-файлы `rv32ui-p-*` из исходников upstream с локальным `riscv_test.h`. Тест завершает работу через `ecall` с кодом 0 при успехе или номером подтеста при ошибке. [Исходники riscv-tests](https://github.com/riscv-software-src/riscv-tests)
@@ -163,7 +169,7 @@ riscv64-unknown-elf-objdump -d out/factorial.elf > out/factorial.lst
 - [crt0.S](examples/c/crt0.S) выполняется первым: ставит указатель стека `sp` на конец памяти, вызывает `main` и завершает программу через `ecall exit` с кодом, который вернул `main`.
 - [link.ld](examples/c/link.ld) описывает карту памяти: `.text` (код) с адреса 0, затем `.rodata`, `.data`, `.bss`; символ `_stack_top` указывает на конец 1 МБ, стек растёт вниз.
 
-Скрипт также собирает примеры `fibonacci` (код возврата 144) и `sort` (19).
+Скрипт также собирает примеры `fibonacci` (код возврата 144) и `sort` (пузырьковая сортировка 500 элементов, код возврата 19). [Замеры CPI](docs/FUNCTIONS_RV32SIM.md#сравнение-cpi)
 
 ### Ограничения программ
 

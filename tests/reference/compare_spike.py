@@ -32,17 +32,18 @@ class Commit:
         return f"pc=0x{self.pc:08x} instr=0x{self.instruction:08x}{registers}"
 
 
-def parse_trace(log, line_pattern, write_pattern, start, end):
+def parse_trace(lines, line_pattern, write_pattern, start, end):
     # rv32sim reports changes. Spike also reports writes that preserve the previous value.
     registers = [0] * 32
-    commits = []
-    for line in log.splitlines():
+    started = False
+    for line in lines:
         match = line_pattern.match(line)
         if not match:
             continue
         pc = int(match[1], 16) & 0xFFFFFFFF
-        if not commits and pc != start:
+        if not started and pc != start:
             continue
+        started = True
         changes = []
         for register, word in write_pattern.findall(match[3]):
             rd = int(register)
@@ -50,9 +51,9 @@ def parse_trace(log, line_pattern, write_pattern, start, end):
             if rd and registers[rd] != value:
                 changes.append((rd, value))
                 registers[rd] = value
-        commits.append(Commit(pc, int(match[2], 16), tuple(sorted(changes))))
+        yield Commit(pc, int(match[2], 16), tuple(sorted(changes)))
         if pc == end:
-            return commits
+            return
     raise ValueError(f"trace does not cover 0x{start:08x} through 0x{end:08x}")
 
 
@@ -79,34 +80,35 @@ def compare_program(args, name, expected_exit):
         mode.append(f"--predictor={args.predictor}")
     if args.no_forwarding:
         mode.append("--no-forwarding")
-    sim = subprocess.run(
-        [args.sim.resolve(), *mode, "--mem-base", MEM_BASE, "--max-instr", "100000",
-         "--trace", elf],
-        capture_output=True, text=True, timeout=10,
-    )
     sim_log = elf.with_suffix(".rv32sim.log")
-    sim_log.write_text(sim.stderr)
+    with sim_log.open("w") as log:
+        sim = subprocess.run(
+            [args.sim.resolve(), *mode, "--mem-base", MEM_BASE, "--max-instr", "5000000",
+             "--trace", elf],
+            stdout=subprocess.DEVNULL, stderr=log, timeout=60,
+        )
     if sim.returncode != expected_exit:
         raise ValueError(f"rv32sim exit {sim.returncode}, expected {expected_exit}; see {sim_log}")
 
-    spike = subprocess.run(
-        [args.spike, "--isa=RV32I", "-m1", "--log-commits", elf],
-        capture_output=True, text=True, timeout=10,
-    )
     spike_log = elf.with_suffix(".spike.log")
-    spike_log.write_text(spike.stderr)
+    with spike_log.open("w") as log:
+        spike = subprocess.run(
+            [args.spike, "--isa=RV32I", "-m1", "--log-commits", elf],
+            stdout=subprocess.DEVNULL, stderr=log, timeout=60,
+        )
     if spike.returncode:
         raise ValueError(f"Spike exit {spike.returncode}; see {spike_log}")
 
-    actual = parse_trace(sim.stderr, SIM_LINE, SIM_WRITE, start, end)
-    reference = parse_trace(spike.stderr, SPIKE_LINE, SPIKE_WRITE, start, end)
-    for i, (ours, theirs) in enumerate(zip_longest(actual, reference), 1):
-        if ours != theirs:
-            raise ValueError(
-                f"commit {i} differs\n  rv32sim: {ours}\n  Spike:   {theirs}"
-                f"\n  logs: {sim_log}, {spike_log}"
-            )
-    print(f"{name}: PASS ({len(actual)} commits)")
+    with sim_log.open() as sim_lines, spike_log.open() as spike_lines:
+        actual = parse_trace(sim_lines, SIM_LINE, SIM_WRITE, start, end)
+        reference = parse_trace(spike_lines, SPIKE_LINE, SPIKE_WRITE, start, end)
+        for i, (ours, theirs) in enumerate(zip_longest(actual, reference), 1):
+            if ours != theirs:
+                raise ValueError(
+                    f"commit {i} differs\n  rv32sim: {ours}\n  Spike:   {theirs}"
+                    f"\n  logs: {sim_log}, {spike_log}"
+                )
+    print(f"{name}: PASS ({i} commits)")
 
 
 def main():
