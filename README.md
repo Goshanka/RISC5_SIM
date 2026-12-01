@@ -18,10 +18,13 @@ cmake -B build && cmake --build build
 ctest --test-dir build --output-on-failure
 ```
 
-Проверка форматирования тем же `clang-format-18`, что и в CI:
+Для проверки форматирования на Linux x86-64 установите тот же пакет `clang-format`, что и в CI. Установка проверяет SHA-256 пакета.
 
 ```bash
-clang-format-18 --dry-run --Werror src/*.cpp src/*.hpp tests/*.cpp tests/*.hpp
+python3 -m venv build/format
+build/format/bin/python -m pip --isolated install --require-hashes --no-deps \
+  --only-binary=:all: -r .github/requirements-format.txt
+build/format/bin/clang-format --dry-run --Werror src/*.cpp src/*.hpp tests/*.cpp tests/*.hpp
 ```
 
 ## Эталонные тесты RV32I
