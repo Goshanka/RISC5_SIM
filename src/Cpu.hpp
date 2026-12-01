@@ -51,9 +51,6 @@ public:
     const RegisterFile& regs() const { return regs_; }
 
 private:
-    void execute(const Instruction& in);
-    void syscall(const Instruction& in);
-
     Memory& memory_;
     std::ostream& out_;
     std::ostream& err_;

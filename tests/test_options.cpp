@@ -78,3 +78,19 @@ TEST(Options, MemoryMustFitIn32BitAddressSpace) {
     EXPECT_THROW(parseOptions({"--mem-base", "0xFFF00001", "--mem-size", "1048576", "a.bin"}),
                  UsageError);
 }
+
+TEST(Options, PipelineOptions) {
+    const auto opt = parseOptions({"--mode=pipe", "--max-cycles", "0x100000000", "--step",
+                                   "--stats", "--no-forwarding", "p.elf"});
+    EXPECT_EQ(opt.mode, rv32::Mode::Pipeline);
+    EXPECT_EQ(opt.max_cycles, uint64_t{1} << 32);
+    EXPECT_TRUE(opt.step);
+    EXPECT_TRUE(opt.stats);
+    EXPECT_FALSE(opt.forwarding);
+    EXPECT_EQ(parseOptions({"--mode=func", "p.elf"}).mode, rv32::Mode::Functional);
+
+    EXPECT_THROW(parseOptions({"--mode=other", "p.elf"}), UsageError);
+    EXPECT_THROW(parseOptions({"--step", "p.elf"}), UsageError);
+    EXPECT_THROW(parseOptions({"--max-cycles", "0", "p.elf"}), UsageError);
+    EXPECT_THROW(parseOptions({"--mode=pipe", "--max-cycles", " -1", "p.elf"}), UsageError);
+}

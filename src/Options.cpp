@@ -7,17 +7,19 @@ namespace rv32 {
 
 namespace {
 
-uint32_t parseNumber(const std::string& option, const std::string& text) {
-    if (text.empty() || text[0] == '-') {
+uint64_t parseNumber(const std::string& option, const std::string& text,
+                     uint64_t max = UINT32_MAX) {
+    const auto first = text.find_first_not_of(" \t\n\v\f\r");
+    if (first == std::string::npos || text[first] == '-') {
         throw UsageError("invalid value for " + option + ": '" + text + "'");
     }
     char* end = nullptr;
     errno = 0;
     const unsigned long long v = std::strtoull(text.c_str(), &end, 0);  // 10, 0x16, 0 восьмеричное
-    if (errno != 0 || *end != '\0' || v > UINT32_MAX) {
+    if (errno != 0 || end == text.c_str() || *end != '\0' || v > max) {
         throw UsageError("invalid value for " + option + ": '" + text + "'");
     }
-    return static_cast<uint32_t>(v);
+    return v;
 }
 
 }  // namespace
@@ -30,6 +32,11 @@ const char* usageText() {
            "  --mem-base <addr>    first memory address (default 0)\n"
            "  --load-addr <addr>   where to load a flat binary (default: --mem-base)\n"
            "  --max-instr <n>      stop after n instructions (default: no limit)\n"
+           "  --mode=func|pipe     execution mode (default: func)\n"
+           "  --no-forwarding     disable forwarding in pipeline mode\n"
+           "  --max-cycles <n>     stop after n pipeline cycles (default: no limit)\n"
+           "  --step              run one pipeline cycle per Enter and show the stages\n"
+           "  --stats             print pipeline statistics to stderr\n"
            "  --dump-regs          print registers when the program stops\n"
            "  --disasm             print the program listing and exit (objdump -d layout)\n"
            "  --trace              print retired instructions and register changes to stderr\n"
@@ -39,6 +46,7 @@ const char* usageText() {
 Options parseOptions(const std::vector<std::string>& args) {
     Options opt;
     bool load_addr_set = false;
+    bool max_cycles_set = false;
 
     for (size_t i = 0; i < args.size(); ++i) {
         const std::string& a = args[i];
@@ -64,6 +72,23 @@ Options parseOptions(const std::vector<std::string>& args) {
             opt.mem_base = parseNumber(a, value());
         } else if (a == "--max-instr") {
             opt.max_instructions = parseNumber(a, value());
+        } else if (a.starts_with("--mode=")) {
+            if (a == "--mode=func") {
+                opt.mode = Mode::Functional;
+            } else if (a == "--mode=pipe") {
+                opt.mode = Mode::Pipeline;
+            } else {
+                throw UsageError("invalid mode: " + a.substr(7));
+            }
+        } else if (a == "--no-forwarding") {
+            opt.forwarding = false;
+        } else if (a == "--max-cycles") {
+            opt.max_cycles = parseNumber(a, value(), UINT64_MAX);
+            max_cycles_set = true;
+        } else if (a == "--step") {
+            opt.step = true;
+        } else if (a == "--stats") {
+            opt.stats = true;
         } else if (a == "--dump-regs") {
             opt.dump_regs = true;
         } else if (a == "--disasm") {
@@ -87,6 +112,10 @@ Options parseOptions(const std::vector<std::string>& args) {
     }
     if (!opt.help && opt.program_path.empty()) {
         throw UsageError("no program file given");
+    }
+    if (!opt.help && opt.mode == Mode::Functional &&
+        (!opt.forwarding || opt.step || opt.stats || max_cycles_set)) {
+        throw UsageError("--no-forwarding, --step, --stats and --max-cycles require --mode=pipe");
     }
     // Память не должна выходить за 32-битное адресное пространство.
     if (static_cast<uint64_t>(opt.mem_base) + opt.mem_size > (uint64_t{1} << 32)) {

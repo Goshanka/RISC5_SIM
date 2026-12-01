@@ -21,8 +21,10 @@ add_library(rv32core
   src/Dump.cpp
   src/Decoder.cpp
   src/Disasm.cpp
+  src/Execution.cpp
   src/Loader.cpp
   src/Options.cpp
+  src/Pipeline.cpp
 )
 target_include_directories(rv32core PUBLIC src)
 
@@ -51,6 +53,7 @@ if(BUILD_TESTING)
     tests/test_disasm.cpp
     tests/test_loader.cpp
     tests/test_options.cpp
+    tests/test_pipeline.cpp
   )
   target_link_libraries(rv32tests PRIVATE rv32core GTest::gtest_main)
 
