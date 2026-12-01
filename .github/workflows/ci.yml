@@ -29,7 +29,8 @@ jobs:
           "$format_env/bin/python" -m pip --isolated install --require-hashes --no-deps \
             --only-binary=:all: -r .github/requirements-format.txt
           "$format_env/bin/clang-format" --version
-          "$format_env/bin/clang-format" --dry-run --Werror src/*.cpp src/*.hpp tests/*.cpp tests/*.hpp
+          "$format_env/bin/clang-format" --style=file:.clang-format --dry-run --Werror \
+            src/*.cpp src/*.hpp tests/*.cpp tests/*.hpp
       - name: Configure
         run: >
           cmake -S . -B build -G Ninja

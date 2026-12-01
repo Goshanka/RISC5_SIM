@@ -24,7 +24,8 @@ ctest --test-dir build --output-on-failure
 python3 -m venv build/format
 build/format/bin/python -m pip --isolated install --require-hashes --no-deps \
   --only-binary=:all: -r .github/requirements-format.txt
-build/format/bin/clang-format --dry-run --Werror src/*.cpp src/*.hpp tests/*.cpp tests/*.hpp
+build/format/bin/clang-format --style=file:.clang-format --dry-run --Werror \
+  src/*.cpp src/*.hpp tests/*.cpp tests/*.hpp
 ```
 
 ## Эталонные тесты RV32I

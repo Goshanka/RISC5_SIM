@@ -3,3 +3,4 @@ build/
 compile_commands.json
 *.o
 examples/c/out/
+!/.clang-format
