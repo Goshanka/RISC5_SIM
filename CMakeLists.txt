@@ -14,6 +14,7 @@ add_compile_options(-Wall -Wextra)
 
 # Ядро симулятора: всё, кроме main, чтобы его можно было тестировать.
 add_library(rv32core
+  src/BranchPredictor.cpp
   src/Memory.cpp
   src/RegisterFile.cpp
   src/Alu.cpp

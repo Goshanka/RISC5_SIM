@@ -91,6 +91,44 @@ struct Segment {
     uint32_t mem_size;
 };
 
+void useExecutableSections(ProgramFile& file, std::span<const uint8_t> header,
+                           ProgramImage& image) {
+    const uint64_t table = littleEndian(header, offsetof(Elf32_Ehdr, e_shoff));
+    const uint32_t count = littleEndian(header, offsetof(Elf32_Ehdr, e_shnum), 2);
+    std::array<uint8_t, sizeof(Elf32_Shdr)> shdr;
+    if (table < header.size() || count == 0 ||
+        littleEndian(header, offsetof(Elf32_Ehdr, e_shentsize), 2) != shdr.size() ||
+        !file.contains(table, count * shdr.size())) {
+        return;
+    }
+
+    std::vector<ProgramImage::CodeRange> sections;
+    for (uint32_t i = 1; i < count; ++i) {
+        file.read(table + i * shdr.size(), shdr);
+        const uint32_t flags = littleEndian(shdr, offsetof(Elf32_Shdr, sh_flags));
+        if ((flags & (SHF_ALLOC | SHF_EXECINSTR)) != (SHF_ALLOC | SHF_EXECINSTR) ||
+            littleEndian(shdr, offsetof(Elf32_Shdr, sh_type)) == SHT_NOBITS) {
+            continue;
+        }
+        const uint32_t addr = littleEndian(shdr, offsetof(Elf32_Shdr, sh_addr));
+        const uint32_t size = littleEndian(shdr, offsetof(Elf32_Shdr, sh_size));
+        const uint32_t offset = littleEndian(shdr, offsetof(Elf32_Shdr, sh_offset));
+        const uint64_t end = uint64_t{addr} + size;
+        if ((addr & 3u) || size < 4 || !file.contains(offset, size)) {
+            continue;
+        }
+        const auto contains = [addr, end](const ProgramImage::CodeRange& range) {
+            return addr >= range.address && end <= uint64_t{range.address} + range.size;
+        };
+        if (std::any_of(image.code.begin(), image.code.end(), contains)) {
+            sections.push_back({addr, size});
+        }
+    }
+    if (!sections.empty()) {
+        image.code = std::move(sections);
+    }
+}
+
 ProgramImage loadElf(Memory& memory, ProgramFile& file) {
     const auto invalid = [&](const std::string& detail) {
         return LoadError("invalid ELF '" + file.path() + "': " + detail);
@@ -167,6 +205,7 @@ ProgramImage loadElf(Memory& memory, ProgramFile& file) {
         throw invalid("entry point " + hex(image.entry) +
                       " is not an aligned instruction in an executable segment");
     }
+    useExecutableSections(file, header, image);
 
     // При ошибке чтения память вызывающего кода остаётся целой.
     Memory loaded = memory;

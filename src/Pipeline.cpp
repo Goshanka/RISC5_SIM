@@ -11,12 +11,13 @@
 namespace rv32 {
 
 Pipeline::Pipeline(Memory& memory, uint32_t entry_pc, std::ostream& out, std::ostream& err,
-                   std::ostream* trace, bool forwarding)
+                   std::ostream* trace, bool forwarding, std::unique_ptr<BranchPredictor> predictor)
     : memory_(memory),
       out_(out),
       err_(err),
       trace_(trace),
       forwarding_(forwarding),
+      predictor_(std::move(predictor)),
       pc_(entry_pc),
       fetch_pc_(entry_pc) {}
 
@@ -43,8 +44,9 @@ void Pipeline::retire(const Executed& entry) {
     }
     ++stats_.retired;
     if (isControlTransfer(in.op)) {
+        predictor_->update(in, pc, result.taken, result.next_pc);
         ++stats_.predictions;
-        if (result.taken) {
+        if (entry.mispredicted) {
             ++stats_.mispredictions;
             ++stats_.flushes;
         }
@@ -132,13 +134,14 @@ void Pipeline::tick() {
             try {
                 entry.result = evaluate(ex->in, ex->pc, operand(ex->in.rs1, ex->a),
                                         operand(ex->in.rs2, ex->b));
+                entry.mispredicted = entry.result.next_pc != ex->predicted_pc;
             } catch (const CpuError&) {
                 entry.fault = std::current_exception();
             }
         }
-        if (entry.fault || entry.result.taken) {
+        if (entry.fault || entry.mispredicted) {
             if_id_.reset();
-            if (entry.result.taken) {
+            if (entry.mispredicted) {
                 fetch_pc_ = entry.result.next_pc;
             }
             return;
@@ -165,7 +168,11 @@ void Pipeline::tick() {
             ++stats_.stalls;
             return;
         }
-        id_ex_ = Decoded{if_id_->pc, in, if_id_->fault, regs_.read(in.rs1), regs_.read(in.rs2)};
+        const auto pc = if_id_->pc;
+        if (isControlTransfer(in.op)) {
+            fetch_pc_ = predictor_->predict(in, pc);
+        }
+        id_ex_ = Decoded{pc, in, if_id_->fault, regs_.read(in.rs1), regs_.read(in.rs2), fetch_pc_};
     }
 
     fetch();

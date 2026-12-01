@@ -34,6 +34,7 @@ const char* usageText() {
            "  --max-instr <n>      stop after n instructions (default: no limit)\n"
            "  --mode=func|pipe     execution mode (default: func)\n"
            "  --no-forwarding     disable forwarding in pipeline mode\n"
+           "  --predictor=none|1bit|2bit  branch predictor (default: none)\n"
            "  --max-cycles <n>     stop after n pipeline cycles (default: no limit)\n"
            "  --step              run one pipeline cycle per Enter and show the stages\n"
            "  --stats             print pipeline statistics to stderr\n"
@@ -47,6 +48,7 @@ Options parseOptions(const std::vector<std::string>& args) {
     Options opt;
     bool load_addr_set = false;
     bool max_cycles_set = false;
+    bool predictor_set = false;
 
     for (size_t i = 0; i < args.size(); ++i) {
         const std::string& a = args[i];
@@ -82,6 +84,18 @@ Options parseOptions(const std::vector<std::string>& args) {
             }
         } else if (a == "--no-forwarding") {
             opt.forwarding = false;
+        } else if (a.starts_with("--predictor=")) {
+            predictor_set = true;
+            const auto name = a.substr(12);
+            if (name == "none") {
+                opt.predictor = PredictorKind::None;
+            } else if (name == "1bit") {
+                opt.predictor = PredictorKind::OneBit;
+            } else if (name == "2bit") {
+                opt.predictor = PredictorKind::TwoBit;
+            } else {
+                throw UsageError("invalid branch predictor: " + name);
+            }
         } else if (a == "--max-cycles") {
             opt.max_cycles = parseNumber(a, value(), UINT64_MAX);
             max_cycles_set = true;
@@ -114,8 +128,9 @@ Options parseOptions(const std::vector<std::string>& args) {
         throw UsageError("no program file given");
     }
     if (!opt.help && opt.mode == Mode::Functional &&
-        (!opt.forwarding || opt.step || opt.stats || max_cycles_set)) {
-        throw UsageError("--no-forwarding, --step, --stats and --max-cycles require --mode=pipe");
+        (!opt.forwarding || opt.step || opt.stats || max_cycles_set || predictor_set)) {
+        throw UsageError(
+            "--no-forwarding, --predictor, --step, --stats and --max-cycles require --mode=pipe");
     }
     // Память не должна выходить за 32-битное адресное пространство.
     if (static_cast<uint64_t>(opt.mem_base) + opt.mem_size > (uint64_t{1} << 32)) {

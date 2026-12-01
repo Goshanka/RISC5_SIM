@@ -3,6 +3,7 @@
 #include <exception>
 #include <optional>
 
+#include "BranchPredictor.hpp"
 #include "Execution.hpp"
 
 namespace rv32 {
@@ -19,7 +20,8 @@ struct PipelineStats {
 class Pipeline {
 public:
     Pipeline(Memory& memory, uint32_t entry_pc, std::ostream& out, std::ostream& err,
-             std::ostream* trace = nullptr, bool forwarding = true);
+             std::ostream* trace = nullptr, bool forwarding = true,
+             std::unique_ptr<BranchPredictor> predictor = makeBranchPredictor(PredictorKind::None));
 
     // Один такт.
     void tick();
@@ -45,6 +47,7 @@ private:
         std::exception_ptr fault;
         uint32_t a;
         uint32_t b;
+        uint32_t predicted_pc;
     };
 
     struct Executed {
@@ -52,6 +55,7 @@ private:
         Instruction in;
         ExecutionResult result{};
         std::exception_ptr fault;
+        bool mispredicted = false;
     };
 
     void retire(const Executed& entry);
@@ -62,6 +66,7 @@ private:
     std::ostream& err_;
     std::ostream* trace_;
     bool forwarding_;
+    std::unique_ptr<BranchPredictor> predictor_;
     RegisterFile regs_;
     PipelineStats stats_;
     uint32_t pc_;

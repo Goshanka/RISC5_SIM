@@ -34,8 +34,10 @@ private:
     std::string path_;
 };
 
-std::vector<uint8_t> elfImage() {
-    std::vector<uint8_t> bytes(132);
+std::vector<uint8_t> elfImage(bool with_sections = false) {
+    constexpr size_t section_table = 132;
+    constexpr size_t section_size = 40;
+    std::vector<uint8_t> bytes(with_sections ? section_table + 3 * section_size : section_table);
     const auto word = [&](size_t offset, uint32_t value) {
         for (unsigned i = 0; i < 4; ++i) {
             bytes[offset + i] = static_cast<uint8_t>(value >> (8 * i));
@@ -68,6 +70,24 @@ std::vector<uint8_t> elfImage() {
     word(120, 0x00000013);
     word(124, 0x00100073);  // ebreak
     word(128, 0x89ABCDEF);
+    if (with_sections) {
+        word(32, section_table);  // e_shoff
+        word(44, 0x00280002);     // e_phnum = 2, e_shentsize = 40
+        word(48, 3);              // e_shnum
+        word(76, 7);              // PF_R | PF_W | PF_X у первого PT_LOAD
+        const size_t text = section_table + section_size;
+        word(text + 4, 1);        // SHT_PROGBITS
+        word(text + 8, 6);        // SHF_ALLOC | SHF_EXECINSTR
+        word(text + 12, 0x1014);  // адрес ebreak
+        word(text + 16, 124);
+        word(text + 20, 4);
+        const size_t data = text + section_size;
+        word(data + 4, 1);
+        word(data + 8, 3);        // SHF_ALLOC | SHF_WRITE
+        word(data + 12, 0x1010);  // остальные байты того же PT_LOAD
+        word(data + 16, 120);
+        word(data + 20, 4);
+    }
     return bytes;
 }
 
@@ -156,4 +176,14 @@ TEST(Loader, TruncatedElfDoesNotLoadEarlierSegments) {
     m.write32(0x1010, 0xFFFFFFFF);
     EXPECT_THROW(rv32::loadProgramFile(m, f.path(), 0), LoadError);
     EXPECT_EQ(m.read32(0x1010), 0xFFFFFFFFu);
+}
+
+TEST(Loader, ListingSkipsDataInAnExecutableSegment) {
+    TempFile f(elfImage(true));
+    Memory m(64, 0x1000);
+    const auto image = rv32::loadProgramFile(m, f.path(), 0);
+    ASSERT_EQ(image.code.size(), 1u);
+    EXPECT_EQ(image.code[0].address, 0x1014u);
+    EXPECT_EQ(image.code[0].size, 4u);
+    EXPECT_EQ(m.read32(0x1010), 0x00000013u);
 }

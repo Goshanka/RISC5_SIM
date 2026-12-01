@@ -103,7 +103,8 @@ int main(int argc, char** argv) {
 
         auto* trace = opt.trace ? &std::cerr : nullptr;
         if (opt.mode == rv32::Mode::Pipeline) {
-            rv32::Pipeline cpu(memory, program.entry, std::cout, std::cerr, trace, opt.forwarding);
+            rv32::Pipeline cpu(memory, program.entry, std::cout, std::cerr, trace, opt.forwarding,
+                               rv32::makeBranchPredictor(opt.predictor));
             return execute(cpu, opt);
         }
         rv32::Cpu cpu(memory, program.entry, std::cout, std::cerr, trace);

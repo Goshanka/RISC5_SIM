@@ -2,6 +2,7 @@
 """Build and run the upstream rv32ui physical-address tests."""
 
 import argparse
+from itertools import product
 from pathlib import Path
 import re
 import subprocess
@@ -29,8 +30,10 @@ def run_test(args, elf):
     if result.returncode:
         return "FAIL", f"simulator exit {result.returncode}"
     if args.compare_pipeline:
-        for extra in ([], ["--no-forwarding"]):
-            mode = ["--mode=pipe", *extra]
+        for predictor, forwarding in product(("none", "1bit", "2bit"), (True, False)):
+            mode = ["--mode=pipe", f"--predictor={predictor}"]
+            if not forwarding:
+                mode.append("--no-forwarding")
             replay = subprocess.run(
                 [*command, *mode, elf], capture_output=True, text=True, timeout=10,
             )
@@ -83,7 +86,7 @@ def main():
     parser.add_argument("--cc", default="riscv64-unknown-elf-gcc")
     parser.add_argument(
         "--compare-pipeline", action="store_true",
-        help="compare exit status, output, registers and trace in functional and pipeline modes",
+        help="compare functional results with all six pipeline configurations",
     )
     args = parser.parse_args()
     try:

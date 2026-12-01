@@ -5,6 +5,8 @@
 #include <string>
 #include <vector>
 
+#include "BranchPredictor.hpp"
+
 namespace rv32 {
 
 // Неверные аргументы командной строки.
@@ -27,12 +29,13 @@ struct Options {
     uint64_t max_instructions = 0;  // 0 = без ограничения
     uint64_t max_cycles = 0;        // 0 = без ограничения
     Mode mode = Mode::Functional;
+    PredictorKind predictor = PredictorKind::None;
     bool forwarding = true;
     bool step = false;
     bool stats = false;
-    bool dump_regs = false;         // напечатать регистры в конце работы
-    bool disasm = false;            // только напечатать листинг программы, не выполнять
-    bool trace = false;             // трасса выполненных команд
+    bool dump_regs = false;  // напечатать регистры в конце работы
+    bool disasm = false;     // только напечатать листинг программы, не выполнять
+    bool trace = false;      // трасса выполненных команд
     bool help = false;
 };
 

@@ -94,3 +94,16 @@ TEST(Options, PipelineOptions) {
     EXPECT_THROW(parseOptions({"--max-cycles", "0", "p.elf"}), UsageError);
     EXPECT_THROW(parseOptions({"--mode=pipe", "--max-cycles", " -1", "p.elf"}), UsageError);
 }
+
+TEST(Options, BranchPredictorSelection) {
+    using rv32::PredictorKind;
+    EXPECT_EQ(parseOptions({"--mode=pipe", "p.elf"}).predictor, PredictorKind::None);
+    EXPECT_EQ(parseOptions({"--mode=pipe", "--predictor=none", "p.elf"}).predictor,
+              PredictorKind::None);
+    EXPECT_EQ(parseOptions({"--mode=pipe", "--predictor=1bit", "p.elf"}).predictor,
+              PredictorKind::OneBit);
+    EXPECT_EQ(parseOptions({"--predictor=2bit", "--mode=pipe", "p.elf"}).predictor,
+              PredictorKind::TwoBit);
+    EXPECT_THROW(parseOptions({"--mode=pipe", "--predictor=other", "p.elf"}), UsageError);
+    EXPECT_THROW(parseOptions({"--predictor=none", "p.elf"}), UsageError);
+}

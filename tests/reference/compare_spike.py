@@ -75,6 +75,8 @@ def compare_program(args, name, expected_exit):
     start, end = addresses["_start"], addresses["trace_end"]
 
     mode = [f"--mode={args.mode}"]
+    if args.predictor:
+        mode.append(f"--predictor={args.predictor}")
     if args.no_forwarding:
         mode.append("--no-forwarding")
     sim = subprocess.run(
@@ -116,9 +118,10 @@ def main():
     parser.add_argument("--out", type=Path, default=PROJECT / "build/reference/spike-traces")
     parser.add_argument("--mode", choices=("func", "pipe"), default="func")
     parser.add_argument("--no-forwarding", action="store_true")
+    parser.add_argument("--predictor", choices=("none", "1bit", "2bit"))
     args = parser.parse_args()
-    if args.no_forwarding and args.mode != "pipe":
-        parser.error("--no-forwarding requires --mode=pipe")
+    if (args.no_forwarding or args.predictor) and args.mode != "pipe":
+        parser.error("--no-forwarding and --predictor require --mode=pipe")
     args.out.mkdir(parents=True, exist_ok=True)
     failed = False
     for name, expected in PROGRAMS.items():

@@ -19,7 +19,7 @@ void writeProgram(rv32::Memory& memory, std::initializer_list<uint32_t> words) {
 }
 
 void runToHalt(rv32::Pipeline& pipeline) {
-    while (!pipeline.halted() && pipeline.stats().cycles < 64) {
+    while (!pipeline.halted() && pipeline.stats().cycles < 256) {
         pipeline.tick();
     }
     ASSERT_TRUE(pipeline.halted());
@@ -88,6 +88,55 @@ TEST(Pipeline, TakenBranchDiscardsWrongPathAndCostsTwoCycles) {
     EXPECT_EQ(pipeline.stats().mispredictions, 1u);
     EXPECT_EQ(pipeline.stats().flushes, 1u);
     EXPECT_EQ(memory.read32(0), enc::beq(0, 0, 12));
+}
+
+TEST(Pipeline, PredictedLoopTargetsSaveTwoCyclesPerCorrectPrediction) {
+    rv32::Memory memory(32);
+    writeProgram(memory,
+                 {enc::addi(1, 0, 10), enc::addi(1, 1, -1), enc::bne(1, 0, -4), enc::ebreak()});
+    std::ostringstream io;
+    for (const auto kind :
+         {rv32::PredictorKind::None, rv32::PredictorKind::OneBit, rv32::PredictorKind::TwoBit}) {
+        rv32::Pipeline pipeline(memory, 0, io, io, nullptr, true, rv32::makeBranchPredictor(kind));
+        runToHalt(pipeline);
+        const unsigned misses = kind == rv32::PredictorKind::None ? 9 : 2;
+        EXPECT_EQ(pipeline.regs().read(1), 0u);
+        EXPECT_EQ(pipeline.instructionsRetired(), 22u);
+        EXPECT_EQ(pipeline.stats().predictions, 10u);
+        EXPECT_EQ(pipeline.stats().mispredictions, misses);
+        EXPECT_EQ(pipeline.stats().flushes, misses);
+        EXPECT_EQ(pipeline.stats().cycles, 26u + 2 * misses);
+    }
+}
+
+TEST(Pipeline, TwoBitPredictionRemembersTakenInnerLoopAcrossExits) {
+    rv32::Memory memory(32);
+    writeProgram(memory,
+                 {enc::addi(1, 0, 3), enc::addi(2, 0, 10), enc::addi(2, 2, -1), enc::bne(2, 0, -4),
+                  enc::addi(1, 1, -1), enc::bne(1, 0, -16), enc::ebreak()});
+    std::ostringstream io;
+    for (const auto kind : {rv32::PredictorKind::OneBit, rv32::PredictorKind::TwoBit}) {
+        rv32::Pipeline pipeline(memory, 0, io, io, nullptr, true, rv32::makeBranchPredictor(kind));
+        runToHalt(pipeline);
+        EXPECT_EQ(pipeline.instructionsRetired(), 71u);
+        EXPECT_EQ(pipeline.stats().predictions, 33u);
+        EXPECT_EQ(pipeline.stats().mispredictions, kind == rv32::PredictorKind::OneBit ? 8u : 6u);
+    }
+}
+
+TEST(Pipeline, IndirectTargetChangeDiscardsSpeculativeFault) {
+    rv32::Memory memory(44);
+    writeProgram(memory, {enc::addi(1, 0, 16), enc::jal(0, 36), 0xffffffffu, 0xffffffffu,
+                          enc::addi(1, 0, 24), enc::jal(0, 20), enc::ebreak(), 0xffffffffu,
+                          0xffffffffu, 0xffffffffu, enc::jalr(0, 0, 1)});
+    std::ostringstream io;
+    rv32::Pipeline pipeline(memory, 0, io, io, nullptr, true,
+                            rv32::makeBranchPredictor(rv32::PredictorKind::TwoBit));
+    runToHalt(pipeline);
+    EXPECT_EQ(pipeline.instructionsRetired(), 7u);
+    EXPECT_EQ(pipeline.stats().predictions, 4u);
+    EXPECT_EQ(pipeline.stats().mispredictions, 2u);
+    EXPECT_EQ(pipeline.pc(), 24u);
 }
 
 TEST(Pipeline, FaultLeavesYoungerStoreUncommitted) {

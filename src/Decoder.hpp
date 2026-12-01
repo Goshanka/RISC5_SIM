@@ -6,21 +6,53 @@ namespace rv32 {
 
 enum class Op : uint8_t {
     // U / J
-    LUI, AUIPC, JAL,
+    LUI,
+    AUIPC,
+    JAL,
     // I: jump
     JALR,
     // B
-    BEQ, BNE, BLT, BGE, BLTU, BGEU,
+    BEQ,
+    BNE,
+    BLT,
+    BGE,
+    BLTU,
+    BGEU,
     // I: loads
-    LB, LH, LW, LBU, LHU,
+    LB,
+    LH,
+    LW,
+    LBU,
+    LHU,
     // S
-    SB, SH, SW,
+    SB,
+    SH,
+    SW,
     // I: arithmetic with immediate
-    ADDI, SLTI, SLTIU, XORI, ORI, ANDI, SLLI, SRLI, SRAI,
+    ADDI,
+    SLTI,
+    SLTIU,
+    XORI,
+    ORI,
+    ANDI,
+    SLLI,
+    SRLI,
+    SRAI,
     // R
-    ADD, SUB, SLL, SLT, SLTU, XOR, SRL, SRA, OR, AND,
+    ADD,
+    SUB,
+    SLL,
+    SLT,
+    SLTU,
+    XOR,
+    SRL,
+    SRA,
+    OR,
+    AND,
     // system
-    FENCE, ECALL, EBREAK,
+    FENCE,
+    ECALL,
+    EBREAK,
     // Не RV32I. Декодер не бросает исключений: ошибка возникает при выполнении,
     // иначе конвейер падал бы на команде, которая выбрана по неверному пути.
     ILLEGAL,
